@@ -1,0 +1,27 @@
+name: build-windows
+on: [workflow_dispatch]
+permissions:
+  contents: write
+jobs:
+  w:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: swatinem/rust-cache@v2
+      - run: choco install protoc -y --no-progress
+      - run: cargo build --release --bins
+      - shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force out | Out-Null
+          foreach ($b in @('config-server','hotpatch-server','login-server','gateway-server','game-server')) {
+            Copy-Item "target/release/$b.exe" out/
+          }
+          Copy-Item -Recurse assets out/assets
+          Compress-Archive -Path out/* -DestinationPath sk-win64.zip -Force
+      - uses: actions/upload-artifact@v4
+        with: {name: sk-win64, path: sk-win64.zip}
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: win-${{ github.run_number }}
+          files: sk-win64.zip
